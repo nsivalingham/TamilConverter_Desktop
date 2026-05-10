@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; font-src 'self' https://fonts.gstatic.com;">
+<title>Tamil Converter — Unicode ↔ Bamini</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --saffron: #FF6B35;
+    --saffron-dark: #E85D00;
+    --deep: #1A0A00;
+    --warm: #2D1500;
+    --panel: #220E00;
+    --panel-hdr: #2A1000;
+    --surface: #3A1800;
+    --gold: #FFB347;
+    --cream: #FFF8F0;
+    --muted: #8B6045;
+    --hint: #4A2800;
+    --border: rgba(255,107,53,0.2);
+    --border-focus: rgba(255,107,53,0.55);
+    --radius: 14px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--deep);
+    color: var(--cream);
+    font-family: 'Inter', sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── Titlebar area glow ── */
+  body::before {
+    content: '';
+    position: fixed; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, transparent, var(--saffron), var(--gold), var(--saffron), transparent);
+    z-index: 100;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--panel-hdr);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .app-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--saffron), #FF8C00);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: bold; color: white;
+    box-shadow: 0 3px 12px rgba(255,107,53,0.4);
+    flex-shrink: 0;
+  }
+  .app-title { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: var(--cream); }
+  .app-subtitle { font-size: 11px; color: var(--muted); letter-spacing: 0.05em; margin-top: 1px; }
+
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .kbd {
+    font-size: 10px; color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 5px; padding: 2px 7px;
+    font-family: monospace;
+  }
+
+  /* ── Mode toggle bar ── */
+  .mode-bar {
+    background: var(--warm);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  .mode-label { font-size: 11px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .mode-toggle {
+    display: flex;
+    background: rgba(255,107,53,0.08);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .mode-btn {
+    padding: 7px 20px;
+    border-radius: 26px;
+    border: none;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.22s;
+    color: var(--muted);
+    background: transparent;
+    letter-spacing: 0.03em;
+  }
+  .mode-btn.active {
+    background: linear-gradient(135deg, var(--saffron), var(--saffron-dark));
+    color: white;
+    box-shadow: 0 2px 10px rgba(255,107,53,0.4);
+  }
+  .mode-btn:not(.active):hover { color: var(--cream); background: rgba(255,255,255,0.05); }
+
+  .swap-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 16px;
+    border-radius: 26px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 12px; font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-left: 4px;
+  }
+  .swap-btn:hover { color: var(--cream); border-color: var(--saffron); background: rgba(255,107,53,0.08); }
+  .swap-icon { font-size: 16px; transition: transform 0.4s; }
+  .swap-btn:hover .swap-icon { transform: rotate(180deg); }
+
+  /* ── Main converter area ── */
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 52px 1fr;
+    gap: 0;
+    padding: 18px 20px;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ── Panels ── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    transition: border-color 0.25s;
+  }
+  .panel:focus-within { border-color: var(--border-focus); }
+
+  .panel-head {
+    background: var(--panel-hdr);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .panel-name {
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--saffron);
+  }
+  .panel-badge {
+    font-size: 10px; color: var(--gold);
+    background: rgba(255,107,53,0.12);
+    border: 1px solid rgba(255,179,71,0.25);
+    border-radius: 20px; padding: 2px 10px;
+    letter-spacing: 0.08em;
+  }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none; outline: none;
+    resize: none;
+    padding: 18px;
+    color: var(--cream);
+    font-size: 21px;
+    line-height: 1.75;
+    width: 100%;
+    font-family: 'Noto Sans Tamil', 'Latha', 'Tamil MN', 'Arial Unicode MS', serif;
+    caret-color: var(--saffron);
+    min-height: 0;
+  }
+  textarea::placeholder { color: var(--hint); font-size: 15px; font-family: 'Inter', sans-serif; line-height: 1.6; }
+  #output-text { color: var(--gold); cursor: default; }
+
+  /* ── Center column ── */
+  .center-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-icon {
+    font-size: 22px; color: var(--saffron);
+    opacity: 0.6;
+    user-select: none;
+  }
+
+  /* ── Bottom bar ── */
+  .bottom-bar {
+    background: var(--panel-hdr);
+    border-top: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .action-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 18px;
+    border-radius: 24px; border: none;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--saffron), var(--saffron-dark));
+    color: white;
+    box-shadow: 0 2px 12px rgba(255,107,53,0.35);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 18px rgba(255,107,53,0.5); }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--cream);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: rgba(255,107,53,0.45); background: rgba(255,107,53,0.08); }
+  .btn-ghost {
+    background: transparent; color: var(--muted);
+    border: 1px solid rgba(139,96,69,0.3);
+  }
+  .btn-ghost:hover { color: var(--cream); border-color: var(--border); }
+
+  .spacer { flex: 1; }
+
+  /* ── Stats ── */
+  .stats {
+    display: flex; align-items: center; gap: 20px;
+  }
+  .stat { display: flex; flex-direction: column; align-items: center; }
+  .stat-val { font-size: 16px; font-weight: 700; color: var(--gold); line-height: 1; }
+  .stat-key { font-size: 9px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+
+  .stat-divider { width: 1px; height: 28px; background: var(--border); }
+
+  /* ── Toast notification ── */
+  .toast {
+    position: fixed; bottom: 60px; left: 50%;
+    transform: translateX(-50%) translateY(30px);
+    background: var(--warm);
+    border: 1px solid var(--saffron);
+    color: var(--cream);
+    padding: 10px 24px;
+    border-radius: 30px;
+    font-size: 13px; letter-spacing: 0.04em;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    z-index: 999;
+    white-space: nowrap;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── Scrollbar styling ── */
+  textarea::-webkit-scrollbar { width: 6px; }
+  textarea::-webkit-scrollbar-track { background: transparent; }
+  textarea::-webkit-scrollbar-thumb { background: var(--surface); border-radius: 3px; }
+  textarea::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* ── Char count in panel ── */
+  .char-count {
+    padding: 4px 16px 8px;
+    font-size: 10px; color: var(--hint);
+    text-align: right; flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="app-icon">த</div>
+    <div>
+      <div class="app-title">Tamil Converter</div>
+      <div class="app-subtitle">Unicode ↔ Bamini Bidirectional Converter</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="kbd">Ctrl+1</span><span style="color:var(--muted);font-size:11px"> U→B</span>
+    &nbsp;
+    <span class="kbd">Ctrl+2</span><span style="color:var(--muted);font-size:11px"> B→U</span>
+    &nbsp;
+    <span class="kbd">Ctrl+O</span><span style="color:var(--muted);font-size:11px"> Open</span>
+    &nbsp;
+    <span class="kbd">Ctrl+S</span><span style="color:var(--muted);font-size:11px"> Save</span>
+  </div>
+</div>
+
+<!-- Mode bar -->
+<div class="mode-bar">
+  <span class="mode-label">Mode</span>
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btn-u2b" onclick="setMode('u2b')">Unicode → Bamini</button>
+    <button class="mode-btn" id="btn-b2u" onclick="setMode('b2u')">Bamini → Unicode</button>
+  </div>
+  <button class="swap-btn" onclick="swapMode()">
+    <span class="swap-icon">⇄</span> Swap &amp; Flip
+  </button>
+  <span style="font-size:11px;color:var(--muted);margin-left:8px" id="mode-indicator">Unicode → Bamini</span>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Input panel -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-name" id="lbl-in">Unicode Input</span>
+      <span class="panel-badge" id="badge-in">UTF-8</span>
+    </div>
+    <textarea id="input-text"
+      placeholder="Type or paste Tamil Unicode text here…&#10;&#10;உதாரணம்: தமிழ் மொழி இனிமையானது&#10;&#10;You can also use File → Open to load a .txt file"></textarea>
+    <div class="char-count" id="in-count">0 chars</div>
+  </div>
+
+  <!-- Arrow -->
+  <div class="center-col">
+    <span class="arrow-icon">→</span>
+  </div>
+
+  <!-- Output panel -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-name" id="lbl-out">Bamini Output</span>
+      <span class="panel-badge" id="badge-out">BAMINI</span>
+    </div>
+    <textarea id="output-text" readonly
+      placeholder="Converted text will appear here…"></textarea>
+    <div class="char-count" id="out-count">0 chars</div>
+  </div>
+
+</div>
+
+<!-- Bottom bar -->
+<div class="bottom-bar">
+  <button class="action-btn btn-primary" onclick="doConvert()">⇄ &nbsp;Convert</button>
+  <button class="action-btn btn-secondary" onclick="copyOutput()">⎘ &nbsp;Copy Output</button>
+  <button class="action-btn btn-secondary" onclick="saveOutput()">💾 &nbsp;Save As…</button>
+  <button class="action-btn btn-ghost" onclick="clearAll()">✕ &nbsp;Clear</button>
+
+  <div class="spacer"></div>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-val" id="stat-in">0</span>
+      <span class="stat-key">Input</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat">
+      <span class="stat-val" id="stat-out">0</span>
+      <span class="stat-key">Output</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat">
+      <span class="stat-val" id="stat-words">0</span>
+      <span class="stat-key">Words</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  CONVERSION TABLES
+// ═══════════════════════════════════════════════════════════
+
+const CONS_U2B = {
+  'க':'f','ங':'q','ச':'r','ஞ':'Q',
+  'ட':'l','ண':'z','த':'j','ந':'d',
+  'ப':'g','ம':'k','ய':'a','ர':'u',
+  'ல':'y','வ':'t','ழ':'o','ள':'s',
+  'ற':'w','ன':'e','ஜ':'í','ஷ':'ó',
+  'ஸ':'ú','ஹ':'î',
+};
+
+const CONS_B2U = Object.fromEntries(Object.entries(CONS_U2B).map(([u,b])=>[b,u]));
+
+const IVOWEL_U2B = {
+  'அ':'m','ஆ':'M','இ':',','ஈ':'<',
+  'உ':'c','ஊ':'C','எ':'v','ஏ':'V',
+  'ஐ':'I','ஒ':'x','ஓ':'X','ஔ':'xs',
+  '\u0B83':'H',
+};
+const IVOWEL_B2U = Object.fromEntries(Object.entries(IVOWEL_U2B).map(([u,b])=>[b,u]));
+
+// Special consonant+ு/ூ → single Bamini glyph
+const SPEC_U = {
+  'க\u0BC1':'F','ட\u0BC1':'L','த\u0BC1':'J','ப\u0BC1':'G',
+  'ம\u0BC1':'K','வ\u0BC1':'T','ர\u0BC1':'U','ல\u0BC1':'Y',
+  'ள\u0BC1':'S','ழ\u0BC1':'O','ற\u0BC1':'W','ன\u0BC1':'E',
+  'ண\u0BC1':'Z','ய\u0BC1':'A','ச\u0BC1':'R','ந\u0BC1':'D',
+};
+const SPEC_UU = {
+  'க\u0BC2':'Ḟ','ட\u0BC2':'Ḷ','த\u0BC2':'Ĵ','ப\u0BC2':'Ġ',
+  'ம\u0BC2':'Ḳ','வ\u0BC2':'Ṭ','ர\u0BC2':'Ụ','ல\u0BC2':'Ẏ',
+  'ள\u0BC2':'Ṡ','ழ\u0BC2':'Ọ','ற\u0BC2':'Ẇ','ன\u0BC2':'Ẹ',
+  'ண\u0BC2':'Ẓ','ய\u0BC2':'Ạ','ச\u0BC2':'Ṙ','ந\u0BC2':'Ḋ',
+};
+// Reverse: Bamini glyph → Unicode syllable
+const SPEC_B2U_U  = Object.fromEntries(Object.entries(SPEC_U).map(([u,b])=>[b,u]));
+const SPEC_B2U_UU = Object.fromEntries(Object.entries(SPEC_UU).map(([u,b])=>[b,u]));
+
+const PULLI='\u0BCD', AA='\u0BBE', I_='\u0BBF', II_='\u0BC0';
+const U_='\u0BC1', UU_='\u0BC2', E_='\u0BC6', EE_='\u0BC7';
+const AI_='\u0BC8', O_='\u0BCA', OO_='\u0BCB', AU_='\u0BCC';
+
+const MATRAS = new Set([AA,I_,II_,U_,UU_,E_,EE_,AI_,O_,OO_,AU_,PULLI]);
+
+// ── Unicode → Bamini ──────────────────────────────────────
+function unicodeToBamini(text) {
+  if (!text) return '';
+  const chars = [...text];
+  let out = '', i = 0;
+  while (i < chars.length) {
+    const ch = chars[i];
+    if (CONS_U2B[ch]) {
+      const nxt = chars[i+1] || '';
+      const bk = CONS_U2B[ch];
+      if (!nxt || !MATRAS.has(nxt)) { out += bk; i++; continue; }
+      if (nxt===PULLI)  { out += bk+';'; i+=2; continue; }
+      if (nxt===AA)     { out += bk+'h'; i+=2; continue; }
+      if (nxt===I_)     { out += bk+'p'; i+=2; continue; }
+      if (nxt===II_)    { out += bk+'P'; i+=2; continue; }
+      if (nxt===U_)  { out += SPEC_U[ch+U_]  || bk+'c'; i+=2; continue; }
+      if (nxt===UU_) { out += SPEC_UU[ch+UU_]|| bk+'C'; i+=2; continue; }
+      if (nxt===AI_)    { out += bk+'I'; i+=2; continue; }
+      if (nxt===E_)     { out += 'v'+bk; i+=2; continue; }
+      if (nxt===EE_)    { out += 'V'+bk; i+=2; continue; }
+      if (nxt===O_)     { out += 'v'+bk+'h'; i+=2; continue; }
+      if (nxt===OO_)    { out += 'V'+bk+'h'; i+=2; continue; }
+      if (nxt===AU_)    { out += 'v'+bk+'xs'; i+=2; continue; }
+      out += bk; i++; continue;
+    }
+    if (IVOWEL_U2B[ch]) { out += IVOWEL_U2B[ch]; i++; continue; }
+    // Tamil digits
+    const cp = ch.codePointAt(0);
+    if (cp >= 0x0BE6 && cp <= 0x0BEF) { out += String(cp - 0x0BE6); i++; continue; }
+    out += ch; i++;
+  }
+  return out;
+}
+
+// ── Bamini → Unicode ──────────────────────────────────────
+function baminiToUnicode(text) {
+  if (!text) return '';
+  let out = '', i = 0;
+  while (i < text.length) {
+    // 2-char: xs
+    if (i+1 < text.length && text.substr(i,2)==='xs') {
+      out += 'ஔ'; i+=2; continue;
+    }
+    const c = text[i];
+
+    // Special ு single glyphs: F L J G K T U Y S O W E Z A R D
+    if (SPEC_B2U_U[c])  { out += SPEC_B2U_U[c];  i++; continue; }
+    if (SPEC_B2U_UU[c]) { out += SPEC_B2U_UU[c]; i++; continue; }
+
+    // Prefix vowel: v → ெ  V → ே
+    if (c==='v' || c==='V') {
+      const nxt = text[i+1] || '';
+      if (CONS_B2U[nxt]) {
+        const uc = CONS_B2U[nxt];
+        // Check suffix
+        const suf2 = text.substr(i+2, 2);
+        const suf1 = text[i+2] || '';
+        if (suf2==='xs') { out += uc+AU_; i+=4; continue; }
+        if (suf1==='h')  { out += uc+(c==='v'?O_:OO_); i+=3; continue; }
+        out += uc+(c==='v'?E_:EE_); i+=2; continue;
+      }
+      out += (c==='v'?'எ':'ஏ'); i++; continue;
+    }
+
+    // Consonant key
+    if (CONS_B2U[c]) {
+      const uc = CONS_B2U[c];
+      const n = text[i+1] || '';
+      if (n===';') { out += uc+PULLI; i+=2; continue; }
+      if (n==='h') { out += uc+AA;    i+=2; continue; }
+      if (n==='p') { out += uc+I_;    i+=2; continue; }
+      if (n==='P') { out += uc+II_;   i+=2; continue; }
+      if (n==='I') { out += uc+AI_;   i+=2; continue; }
+      out += uc; i++; continue;
+    }
+
+    // Independent vowels
+    if (IVOWEL_B2U[c]) { out += IVOWEL_B2U[c]; i++; continue; }
+    if (c==='m') { out+='அ'; i++; continue; }
+    if (c==='M') { out+='ஆ'; i++; continue; }
+    if (c===',') { out+='இ'; i++; continue; }
+    if (c==='<') { out+='ஈ'; i++; continue; }
+    if (c==='c') { out+='உ'; i++; continue; }
+    if (c==='C') { out+='ஊ'; i++; continue; }
+    if (c==='I') { out+='ஐ'; i++; continue; }
+    if (c==='x') { out+='ஒ'; i++; continue; }
+    if (c==='X') { out+='ஓ'; i++; continue; }
+    if (c==='H') { out+='\u0B83'; i++; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UI STATE
+// ═══════════════════════════════════════════════════════════
+let mode = 'u2b'; // 'u2b' or 'b2u'
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-u2b').classList.toggle('active', m==='u2b');
+  document.getElementById('btn-b2u').classList.toggle('active', m==='b2u');
+  document.getElementById('lbl-in').textContent  = m==='u2b' ? 'Unicode Input'  : 'Bamini Input';
+  document.getElementById('lbl-out').textContent = m==='u2b' ? 'Bamini Output'  : 'Unicode Output';
+  document.getElementById('badge-in').textContent  = m==='u2b' ? 'UTF-8'  : 'BAMINI';
+  document.getElementById('badge-out').textContent = m==='u2b' ? 'BAMINI' : 'UTF-8';
+  document.getElementById('mode-indicator').textContent = m==='u2b' ? 'Unicode → Bamini' : 'Bamini → Unicode';
+  doConvert();
+}
+
+function swapMode() {
+  const inVal  = document.getElementById('input-text').value;
+  const outVal = document.getElementById('output-text').value;
+  document.getElementById('input-text').value = outVal;
+  setMode(mode==='u2b' ? 'b2u' : 'u2b');
+}
+
+function doConvert() {
+  const input = document.getElementById('input-text').value;
+  const output = mode==='u2b' ? unicodeToBamini(input) : baminiToUnicode(input);
+  document.getElementById('output-text').value = output;
+  // Stats
+  document.getElementById('stat-in').textContent  = input.length;
+  document.getElementById('stat-out').textContent = output.length;
+  document.getElementById('stat-words').textContent = input.trim() ? input.trim().split(/\s+/).length : 0;
+  document.getElementById('in-count').textContent  = input.length  + ' chars';
+  document.getElementById('out-count').textContent = output.length + ' chars';
+}
+
+async function copyOutput() {
+  const out = document.getElementById('output-text').value;
+  if (!out) { showToast('Nothing to copy!'); return; }
+  try {
+    if (window.electronAPI) {
+      await window.electronAPI.writeClipboard(out);
+    } else {
+      await navigator.clipboard.writeText(out);
+    }
+    showToast('✓ Copied to clipboard!');
+  } catch { showToast('Copy failed'); }
+}
+
+async function saveOutput() {
+  const out = document.getElementById('output-text').value;
+  if (!out) { showToast('Nothing to save!'); return; }
+  if (window.electronAPI) {
+    const ok = await window.electronAPI.saveFile(out);
+    if (ok) showToast('✓ File saved!');
+  } else {
+    const blob = new Blob([out], {type:'text/plain'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'converted.txt';
+    a.click();
+  }
+}
+
+function clearAll() {
+  document.getElementById('input-text').value = '';
+  document.getElementById('output-text').value = '';
+  doConvert();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Live conversion
+document.getElementById('input-text').addEventListener('input', doConvert);
+
+// Electron IPC listeners
+if (window.electronAPI) {
+  window.electronAPI.onLoadFile(text => {
+    document.getElementById('input-text').value = text;
+    doConvert();
+  });
+  window.electronAPI.onRequestSave(() => saveOutput());
+  window.electronAPI.onSetMode(m => setMode(m));
+  window.electronAPI.onSwapMode(() => swapMode());
+  window.electronAPI.onCopyOutput(() => copyOutput());
+  window.electronAPI.onClearAll(() => clearAll());
+}
+</script>
+</body>
+</html>
